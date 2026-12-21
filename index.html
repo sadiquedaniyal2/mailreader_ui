@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mailbox inbox viewer</title>
+<meta name="claude:search" content="A minimal web inbox: sign in with one or more email addresses and passwords on the landing page, then read each address's mail in a clean three-column inbox with a sidebar of addresses, a message list and a reader. Includes API documentation in the same neutral, modern style. Similar to a shared-inbox or temporary-mail web client, shown with sample data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- ───────────── Landing ───────────── -->
+<div class="page" id="landing" hidden>
+  <header class="topnav">
+    <div class="topnav-in">
+      <a class="brand" href="#"><svg class="brand-mark" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="currentColor"/><path d="M5 6.5h10v7H5z M5.4 7l4.6 3.4L14.6 7" fill="none" stroke="var(--bg)" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="brand-name">Mailbox</span></a>
+      <nav class="topnav-links">
+        <a href="#api">API</a>
+        <a class="btn sm" href="#inbox" id="nav-inbox" hidden>Go to inbox</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="hero">
+    <div class="hero-copy">
+      <h1>All your inboxes,<br>one sign-in.</h1>
+      <p class="hero-sub">Sign in with each address you were given and read all of their mail in one place. Switch between addresses in a click, or reach the same mail from your own code.</p>
+      <ul class="points">
+        <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h10M4 17h6"/><path d="M17 14v6M14 17h6"/></svg><span><b>Several addresses at once</b>Add as many as you need in the same form.</span></li>
+        <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b>Safe to read</b>Emails can't run code, and tracking images stay hidden.</span></li>
+        <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-5 4 5 4M16 8l5 4-5 4"/></svg><span><b>An API for the same mail</b><a class="text-link" href="#api">Read the docs</a></span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Sign in</h2>
+        <div class="tabs-mini" role="tablist" aria-label="How to add addresses">
+          <button type="button" role="tab" id="tab-one" aria-selected="true" aria-controls="open-form">One by one</button>
+          <button type="button" role="tab" id="tab-bulk" aria-selected="false" aria-controls="bulk-form">Paste a list</button>
+        </div>
+      </div>
+
+      <form class="bulk" id="bulk-form" novalidate hidden>
+        <div class="bulk-top">
+          <label for="bulk-text">One address per line, as <code>email:password</code></label>
+          <label class="text-btn upload">Upload .txt or .csv<input type="file" id="bulk-file" accept=".txt,.csv,text/plain,text/csv"></label>
+        </div>
+        <textarea id="bulk-text" rows="8" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="hello@yourdomain.com:password1&#10;shop@yourdomain.com:password2&#10;team@yourdomain.com"></textarea>
+        <div class="inp pw">
+          <input id="bulk-shared" type="password" autocomplete="off" placeholder="Password for lines without one (optional)" aria-label="Password for lines without one">
+          <button type="button" class="eye" id="bulk-eye" aria-label="Show password" title="Show password"></button>
+        </div>
+        <div class="bulk-sum" id="bulk-sum" aria-live="polite"></div>
+        <div class="progress" id="bulk-progress" hidden>
+          <div class="progress-top"><span id="bulk-progress-text">Signing in…</span><button type="button" class="text-btn" id="bulk-stop">Stop</button></div>
+          <div class="bar"><i id="bulk-bar"></i></div>
+        </div>
+        <div class="bulk-result" id="bulk-result" hidden></div>
+        <button type="submit" class="btn full" id="bulk-btn" disabled>Sign in</button>
+      </form>
+
+      <form class="signin" id="open-form" novalidate>
+        <div class="cols" id="cols" aria-hidden="true"><span>Email</span><span>Password</span></div>
+        <div id="rows"></div>
+        <button type="button" class="add-row" id="add-row"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add another address</button>
+        <button type="submit" class="btn full" id="open-btn">Sign in</button>
+        <p class="open-err" id="open-err" role="alert"></p>
+      </form>
+      <p class="open-sample" id="open-sample" hidden>Sample: <code>hello@mail.test</code> / <code>demo</code> <button type="button" class="text-btn" id="use-sample">Fill in</button></p>
+    </div>
+  </main>
+
+  <section class="showcase">
+    <figure class="shot" aria-hidden="true">
+      <div class="shot-win">
+        <div class="shot-side">
+          <span class="shot-brand"></span>
+          <span class="shot-addr on">hello@mail.test <i>3</i></span>
+          <span class="shot-addr">shop@mail.test <i>1</i></span>
+          <span class="shot-addr">team@mail.test</span>
+        </div>
+        <div class="shot-list">
+          <span class="shot-row on"><b>Northwind Cloud</b><em>Your verification code is 482913</em></span>
+          <span class="shot-row"><b>Lantern &amp; Co.</b><em>Order #A-20417 confirmed</em></span>
+          <span class="shot-row read"><b>Maya Chen</b><em>Notes from today</em></span>
+          <span class="shot-row read"><b>Harbor Hosting</b><em>Your December invoice</em></span>
+          <span class="shot-row read"><b>Roadrunner</b><em>Arriving Friday</em></span>
+        </div>
+        <div class="shot-read">
+          <span class="shot-h">Your verification code is 482913</span>
+          <span class="shot-m">Northwind Cloud · 2 min ago</span>
+          <span class="shot-mail">
+            <span class="shot-l w70"></span><span class="shot-l w90"></span>
+            <span class="shot-code">482913</span>
+            <span class="shot-l w50"></span>
+          </span>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section class="band">
+    <div class="band-in split">
+      <div>
+        <h2>The same inboxes over an API</h2>
+        <p>Every screen here runs on a small REST API. List messages, read one or delete it from your own code.</p>
+        <a class="text-link" href="#api">Read the API docs</a>
+      </div>
+      <pre class="code"><code><span class="c-mute">$</span> curl https://api.yourdomain.com/inboxes/hello%40yourdomain.com/messages \
+    -H "Authorization: Bearer YOUR_TOKEN"
+
+{
+  "messages": [
+    { "id": "m_8f2k1", "subject": "Your verification code is 482913",
+      "from": { "name": "Northwind Cloud" }, "read": false }
+  ],
+  "nextCursor": null
+}</code></pre>
+    </div>
+  </section>
+
+  <footer class="foot"><div class="foot-in"><span>Mailbox</span><a href="#api">API docs</a></div></footer>
+</div>
+
+<!-- ───────────── Inbox ───────────── -->
+<div class="app" id="app" hidden>
+  <aside class="side" id="side" aria-label="Addresses">
+    <div class="side-top">
+      <a class="brand" href="#"><svg class="brand-mark" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="currentColor"/><path d="M5 6.5h10v7H5z M5.4 7l4.6 3.4L14.6 7" fill="none" stroke="var(--bg)" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="brand-name" id="app-name">Mailbox</span></a>
+      <button type="button" class="icon-btn narrow-only" id="side-close" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="side-label"><span>Addresses</span><span id="side-total"></span></div>
+    <div class="side-filter" id="side-filter-wrap" hidden><input id="side-filter" type="search" placeholder="Find an address" aria-label="Find an address" autocomplete="off"></div>
+    <nav class="box-list" id="box-list"></nav>
+    <form class="side-add" id="side-add" hidden novalidate>
+      <input id="side-add-input" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name@yourdomain.com" aria-label="Address to add">
+      <input id="side-add-pass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+      <p class="side-err" id="side-err" role="alert"></p>
+      <div class="side-add-actions"><button type="button" class="btn sm ghost" id="side-add-cancel">Cancel</button><button type="submit" class="btn sm">Sign in</button></div>
+    </form>
+    <button type="button" class="side-btn" id="side-add-btn">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add address
+    </button>
+    <div class="side-foot">
+      <a class="side-btn" href="#api">API docs</a>
+      <button type="button" class="side-btn" id="signout-all" hidden>Sign out of all</button>
+      <button type="button" class="side-btn" id="demo-send" hidden title="Sample data only: drops a new email into this inbox">Send test email</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <section class="list" aria-label="Messages">
+    <header class="list-head">
+      <button type="button" class="icon-btn narrow-only" id="menu-btn" aria-label="Addresses"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="lh">
+        <h1 id="list-title">Inbox</h1>
+        <span id="list-count"></span>
+      </div>
+      <button type="button" class="icon-btn" id="copy-addr" title="Copy address" aria-label="Copy address"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+      <button type="button" class="icon-btn" id="refresh-btn" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/></svg></button>
+    </header>
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input id="search" type="search" placeholder="Search" aria-label="Search mail" autocomplete="off">
+    </div>
+    <div class="list-body" id="list-body"></div>
+  </section>
+
+  <section class="reader" id="reader" aria-label="Email"></section>
+</div>
+
+<!-- ───────────── API docs ───────────── -->
+<div class="page" id="docs" hidden>
+  <header class="topnav">
+    <div class="topnav-in">
+      <a class="brand" href="#"><svg class="brand-mark" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><rect width="20" height="20" rx="5" fill="currentColor"/><path d="M5 6.5h10v7H5z M5.4 7l4.6 3.4L14.6 7" fill="none" stroke="var(--bg)" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="brand-name">Mailbox</span><span class="brand-sub">API</span></a>
+      <nav class="topnav-links"><a class="btn sm ghost" href="#inbox">Open inbox</a></nav>
+    </div>
+  </header>
+  <div class="docs">
+    <aside class="docs-nav" aria-label="On this page">
+      <div class="dn-group">Getting started</div>
+      <a href="#api" data-jump="intro">Introduction</a>
+      <a href="#api" data-jump="auth">Authentication</a>
+      <a href="#api" data-jump="errors">Errors</a>
+      <div class="dn-group">Common tasks</div>
+      <div class="dn-eps" id="docs-nav-recipes"></div>
+      <div class="dn-group">Endpoints</div>
+      <div class="dn-eps" id="docs-nav-eps"></div>
+    </aside>
+    <main class="docs-main">
+      <section class="doc" id="intro">
+        <h1>API reference</h1>
+        <p class="lead">Read and manage the inboxes you provide. Everything the web inbox does goes through these endpoints.</p>
+        <dl class="kv">
+          <dt>Base URL</dt><dd><code id="docs-base">https://api.yourdomain.com</code></dd>
+          <dt>Format</dt><dd>JSON requests and responses, except file downloads</dd>
+          <dt>Addresses</dt><dd>URL-encoded in the path, as in <code>hello%40yourdomain.com</code></dd>
+        </dl>
+      </section>
+      <section class="doc" id="auth">
+        <h2>Authentication</h2>
+        <p>Sign in with the address and its password to get a token, then send it as <code>Authorization: Bearer &lt;token&gt;</code> on every inbox request. A missing, wrong or expired token returns <code>401 unauthorized</code>. Each address has its own token.</p>
+        <div id="docs-auth"></div>
+      </section>
+      <div id="docs-recipes"></div>
+      <section class="doc" id="errors">
+        <h2>Errors</h2>
+        <p>Failed requests return a status code and a JSON body with a stable <code>code</code>.</p>
+        <div class="table-wrap"><table class="tbl">
+          <thead><tr><th>Status</th><th>Code</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td>400</td><td><code>invalid_address</code></td><td>Not a valid email address</td></tr>
+            <tr><td>401</td><td><code>invalid_credentials</code></td><td>Wrong email or password at sign-in</td></tr>
+            <tr><td>401</td><td><code>unauthorized</code></td><td>Missing, wrong or expired token</td></tr>
+            <tr><td>404</td><td><code>inbox_not_found</code></td><td>No inbox with that address</td></tr>
+            <tr><td>404</td><td><code>message_not_found</code></td><td>The message was deleted or expired</td></tr>
+            <tr><td>404</td><td><code>no_matching_message</code></td><td>No email matched the filters, or wait ran out</td></tr>
+            <tr><td>429</td><td><code>rate_limited</code></td><td>Too many requests</td></tr>
+          </tbody>
+        </table></div>
+        <div id="docs-err"></div>
+      </section>
+      <div id="docs-eps"></div>
+    </main>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
